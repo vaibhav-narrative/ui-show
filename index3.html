@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expandable Execution Logs</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f6f8fa;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .timeline-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .timeline-header {
+            background: #f1f3f4;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e1e4e8;
+        }
+
+        .timeline-header h2 {
+            color: #24292e;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .execution-steps {
+            position: relative;
+        }
+
+        .step {
+            border-bottom: 1px solid #e1e4e8;
+        }
+
+        .step:last-child {
+            border-bottom: none;
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            padding: 16px 20px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            user-select: none;
+        }
+
+        .step-header:hover {
+            background-color: #f8f9fa;
+        }
+
+        .step-toggle {
+            width: 16px;
+            height: 16px;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #586069;
+            transition: transform 0.3s ease;
+        }
+
+        .step.expanded .step-toggle {
+            transform: rotate(90deg);
+        }
+
+        .step-icon {
+            width: 16px;
+            height: 16px;
+            margin-right: 12px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .step-icon.loading {
+            background: #fff3cd;
+            border: 2px solid #f39c12;
+            color: #f39c12;
+            animation: spin 1s linear infinite;
+        }
+
+        .step-icon.success {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            color: #28a745;
+        }
+
+        .step-icon.failed {
+            background: #f8d7da;
+            border: 2px solid #dc3545;
+            color: #dc3545;
+        }
+
+        .step-icon.skipped {
+            background: #e2e3e5;
+            border: 2px solid #6c757d;
+            color: #6c757d;
+        }
+
+        .step-title {
+            flex: 1;
+            font-size: 14px;
+            font-weight: 500;
+            color: #24292e;
+        }
+
+        .step-duration {
+            font-size: 12px;
+            color: #586069;
+            margin-left: 12px;
+        }
+
+        .step-logs {
+            max-height: 0;
+            overflow: hidden;
+            background: #f8f9fa;
+            transition: max-height 0.4s ease, padding 0.4s ease;
+        }
+
+        .step.expanded .step-logs {
+            max-height: 500px;
+            padding: 16px 20px;
+        }
+
+        .log-content {
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+            color: #24292e;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .log-line {
+            margin-bottom: 4px;
+            padding: 2px 0;
+        }
+
+        .log-line.error {
+            color: #dc3545;
+        }
+
+        .log-line.warning {
+            color: #f39c12;
+        }
+
+        .log-line.success {
+            color: #28a745;
+        }
+
+        .log-line.info {
+            color: #0366d6;
+        }
+
+        .log-timestamp {
+            color: #586069;
+            margin-right: 8px;
+        }
+
+        .log-command {
+            color: #24292e;
+            font-weight: 500;
+        }
+
+        .log-output {
+            margin-left: 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .step.expanded .step-header {
+            border-bottom: 1px solid #e1e4e8;
+        }
+
+        .expand-all-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            z-index: 1000;
+        }
+
+        .expand-all-btn:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="timeline-container">
+        <div class="timeline-header">
+            <h2>Execution Logs</h2>
+        </div>
+        <div class="execution-steps">
+            <!-- Step 1: Setup -->
+            <div class="step" id="step1">
+                <div class="step-header">
+                    <div class="step-toggle">▶</div>
+                    <div class="step-icon success">✓</div>
+                    <div class="step-title">Setup Environment</div>
+                    <div class="step-duration">2.3s</div>
+                </div>
+                <div class="step-logs">
+                    <div class="log-content">
+                        <div class="log-line"><span class="log-timestamp">14:23:15</span><span class="log-command">$ npm install</span></div>
+                        <div class="log-line log-output">npm WARN deprecated uuid@3.4.0: Please upgrade to version 7 or higher.</div>
+                        <div class="log-line log-output">npm WARN deprecated request@2.88.2: request has been deprecated, see https://github.com/request/request/issues/3142</div>
+                        <div class="log-line log-output">added 1247 packages from 567 contributors and audited 1249 packages in 2.1s</div>
+                        <div class="log-line log-output">found 0 vulnerabilities</div>
+                        <div class="log-line"><span class="log-timestamp">14:23:17</span><span class="log-command">$ node --version</span></div>
+                        <div class="log-line log-output">v18.17.0</div>
+                        <div class="log-line success"><span class="log-timestamp">14:23:17</span>✓ Environment setup completed</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Run Tests -->
+            <div class="step" id="step2">
+                <div class="step-header">
+                    <div class="step-toggle">▶</div>
+                    <div class="step-icon loading">⟳</div>
+                    <div class="step-title">Run Test Suite</div>
+                    <div class="step-duration">Running...</div>
+                </div>
+                <div class="step-logs">
+                    <div class="log-content">
+                        <div class="log-line"><span class="log-timestamp">14:23:18</span><span class="log-command">$ npm test</span></div>
+                        <div class="log-line log-output">> test-app@1.0.0 test</div>
+                        <div class="log-line log-output">> jest --coverage</div>
+                        <div class="log-line log-output">PASS src/components/Button.test.js</div>
+                        <div class="log-line log-output">PASS src/utils/helpers.test.js</div>
+                        <div class="log-line log-output">PASS src/api/client.test.js</div>
+                        <div class="log-line warning"><span class="log-timestamp">14:23:22</span>⚠ Warning: ReactDOMTestUtils has been deprecated</div>
+                        <div class="log-line log-output">Test Suites: 3 passed, 3 total</div>
+                        <div class="log-line log-output">Tests: 12 passed, 12 total</div>
+                        <div class="log-line log-output">Snapshots: 0 total</div>
+                        <div class="log-line log-output">Time: 4.2s</div>
+                        <div class="log-line log-output">Ran all test suites.</div>
+                        <div class="log-line success"><span class="log-timestamp">14:23:22</span>✓ All tests passed</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Build Application -->
+            <div class="step" id="step3">
+                <div class="step-header">
+                    <div class="step-toggle">▶</div>
+                    <div class="step-icon failed">✗</div>
+                    <div class="step-title">Build Application</div>
+                    <div class="step-duration">Failed</div>
+                </div>
+                <div class="step-logs">
+                    <div class="log-content">
+                        <div class="log-line"><span class="log-timestamp">14:23:23</span><span class="log-command">$ npm run build</span></div>
+                        <div class="log-line log-output">> test-app@1.0.0 build</div>
+                        <div class="log-line log-output">> webpack --mode production</div>
+                        <div class="log-line log-output">Hash: 8f7d3c4e5b2a9f6e1d4c</div>
+                        <div class="log-line log-output">Version: webpack 5.75.0</div>
+                        <div class="log-line log-output">Time: 15432ms</div>
+                        <div class="log-line log-output">Built at: 2023-12-07 14:23:37</div>
+                        <div class="log-line error"><span class="log-timestamp">14:23:37</span>✗ ERROR in ./src/components/Modal.js</div>
+                        <div class="log-line error log-output">Module not found: Error: Can't resolve 'react-spring' in '/Users/user/project/src/components'</div>
+                        <div class="log-line error log-output">Did you mean 'react-spring' -> 'react-spring/web'?</div>
+                        <div class="log-line error log-output">@ ./src/App.js 12:0-35</div>
+                        <div class="log-line log-output">1 ERROR in child compilations</div>
+                        <div class="log-line error"><span class="log-timestamp">14:23:37</span>✗ Build failed with exit code 1</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Deploy -->
+            <div class="step" id="step4">
+                <div class="step-header">
+                    <div class="step-toggle">▶</div>
+                    <div class="step-icon skipped">⊘</div>
+                    <div class="step-title">Deploy to Production</div>
+                    <div class="step-duration">Skipped</div>
+                </div>
+                <div class="step-logs">
+                    <div class="log-content">
+                        <div class="log-line info"><span class="log-timestamp">14:23:38</span>ℹ Step skipped due to previous failure</div>
+                        <div class="log-line log-output">Deployment cancelled</div>
+                        <div class="log-line log-output">Previous step 'Build Application' failed</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="expand-all-btn" onclick="toggleAllSteps()">Expand All</button>
+
+    <script>
+        // Function to toggle individual step expansion
+        function toggleStep(stepId) {
+            const step = document.getElementById(stepId);
+            const isExpanded = step.classList.contains('expanded');
+
+            if (isExpanded) {
+                step.classList.remove('expanded');
+            } else {
+                step.classList.add('expanded');
+            }
+        }
+
+        // Function to toggle all steps
+        function toggleAllSteps() {
+            const steps = document.querySelectorAll('.step');
+            const btn = document.querySelector('.expand-all-btn');
+            const allExpanded = Array.from(steps).every(step => step.classList.contains('expanded'));
+
+            if (allExpanded) {
+                // Collapse all
+                steps.forEach(step => step.classList.remove('expanded'));
+                btn.textContent = 'Expand All';
+            } else {
+                // Expand all
+                steps.forEach(step => step.classList.add('expanded'));
+                btn.textContent = 'Collapse All';
+            }
+        }
+
+        // Add click event listeners to all step headers
+        document.addEventListener('DOMContentLoaded', function() {
+            const stepHeaders = document.querySelectorAll('.step-header');
+
+            stepHeaders.forEach((header, index) => {
+                header.addEventListener('click', function() {
+                    const stepId = `step${index + 1}`;
+                    toggleStep(stepId);
+                });
+            });
+
+            // Simulate step 2 completion after a delay
+            setTimeout(() => {
+                const step2 = document.getElementById('step2');
+                const icon = step2.querySelector('.step-icon');
+                const duration = step2.querySelector('.step-duration');
+
+                icon.className = 'step-icon success';
+                icon.innerHTML = '✓';
+                duration.textContent = '4.2s';
+            }, 3000);
+
+            // Simulate step 3 completion after another delay
+            setTimeout(() => {
+                const step3 = document.getElementById('step3');
+                const duration = step3.querySelector('.step-duration');
+
+                duration.textContent = '14.3s';
+            }, 4500);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Ctrl/Cmd + E to toggle all
+            if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+                e.preventDefault();
+                toggleAllSteps();
+            }
+
+            // Number keys to toggle specific steps
+            if (e.key >= '1' && e.key <= '4') {
+                e.preventDefault();
+                const stepId = `step${e.key}`;
+                toggleStep(stepId);
+            }
+        });
+    </script>
+</body>
+</html>

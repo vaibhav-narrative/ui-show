@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Status Updates</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f6f8fa;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .timeline-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .timeline-header {
+            background: #f1f3f4;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e1e4e8;
+        }
+
+        .timeline-header h2 {
+            color: #24292e;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .status-display {
+            position: relative;
+            padding: 40px 20px;
+            text-align: center;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .status-icon {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            border-radius: 50%;
+            transition: all 0.5s ease;
+        }
+
+        .status-icon.loading {
+            background: #fff3cd;
+            border: 3px solid #f39c12;
+            color: #f39c12;
+            animation: spin 1s linear infinite;
+        }
+
+        .status-icon.success {
+            background: #d4edda;
+            border: 3px solid #28a745;
+            color: #28a745;
+        }
+
+        .status-icon.error {
+            background: #f8d7da;
+            border: 3px solid #dc3545;
+            color: #dc3545;
+        }
+
+        .status-icon.warning {
+            background: #fff3cd;
+            border: 3px solid #f39c12;
+            color: #f39c12;
+        }
+
+        .status-icon.info {
+            background: #d1ecf1;
+            border: 3px solid #17a2b8;
+            color: #17a2b8;
+        }
+
+        .status-title {
+            font-size: 18px;
+            font-weight: 500;
+            color: #24292e;
+            margin-bottom: 8px;
+            transition: all 0.5s ease;
+        }
+
+        .status-message {
+            font-size: 14px;
+            color: #586069;
+            max-width: 400px;
+            line-height: 1.4;
+            transition: all 0.5s ease;
+        }
+
+        .status-message .highlight {
+            font-weight: 500;
+            color: #0366d6;
+        }
+
+        .status-message .error-text {
+            color: #dc3545;
+        }
+
+        .status-message .success-text {
+            color: #28a745;
+        }
+
+        .status-timestamp {
+            font-size: 12px;
+            color: #586069;
+            margin-top: 12px;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+            transition: all 0.5s ease;
+        }
+
+        .progress-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 4px;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #e1e4e8;
+            transition: background-color 0.3s ease;
+        }
+
+        .progress-dot.active {
+            background: #0366d6;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status-update {
+            animation: statusUpdate 0.5s ease-in-out;
+        }
+
+        @keyframes statusUpdate {
+            0% {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            padding: 8px 16px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease;
+        }
+
+        .control-btn:hover {
+            background: #0056b3;
+        }
+
+        .control-btn.secondary {
+            background: #6c757d;
+        }
+
+        .control-btn.secondary:hover {
+            background: #545b62;
+        }
+
+        .control-btn.danger {
+            background: #dc3545;
+        }
+
+        .control-btn.danger:hover {
+            background: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="timeline-container">
+        <div class="timeline-header">
+            <h2>Live Status</h2>
+        </div>
+        <div class="status-display">
+            <div class="status-icon loading" id="statusIcon">⟳</div>
+            <div class="status-title" id="statusTitle">Initializing...</div>
+            <div class="status-message" id="statusMessage">Setting up environment and checking system status</div>
+            <div class="status-timestamp" id="statusTimestamp">--:--:--</div>
+            <div class="progress-indicator">
+                <div class="progress-dot active" id="dot1"></div>
+                <div class="progress-dot" id="dot2"></div>
+                <div class="progress-dot" id="dot3"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" onclick="startUpdates()">Start</button>
+        <button class="control-btn danger" onclick="stopUpdates()">Stop</button>
+        <button class="control-btn secondary" onclick="resetStatus()">Reset</button>
+    </div>
+
+    <script>
+        class LiveStatus {
+            constructor() {
+                this.iconElement = document.getElementById('statusIcon');
+                this.titleElement = document.getElementById('statusTitle');
+                this.messageElement = document.getElementById('statusMessage');
+                this.timestampElement = document.getElementById('statusTimestamp');
+                this.dots = [
+                    document.getElementById('dot1'),
+                    document.getElementById('dot2'),
+                    document.getElementById('dot3')
+                ];
+                this.isActive = false;
+                this.currentStep = 0;
+                this.intervalId = null;
+
+                this.statusUpdates = [
+                    {
+                        type: 'loading',
+                        icon: '⟳',
+                        title: 'Initializing...',
+                        message: 'Setting up environment and checking system status'
+                    },
+                    {
+                        type: 'info',
+                        icon: 'ℹ',
+                        title: 'Connecting to Services',
+                        message: 'Establishing connection to <span class="highlight">database server</span> at localhost:5432'
+                    },
+                    {
+                        type: 'success',
+                        icon: '✓',
+                        title: 'Connection Established',
+                        message: 'Database connection successful, proceeding with validation'
+                    },
+                    {
+                        type: 'loading',
+                        icon: '⟳',
+                        title: 'Validating Data',
+                        message: 'Checking input parameters and system constraints'
+                    },
+                    {
+                        type: 'warning',
+                        icon: '⚠',
+                        title: 'Performance Warning',
+                        message: 'Large dataset detected - processing may take longer than usual'
+                    },
+                    {
+                        type: 'loading',
+                        icon: '⟳',
+                        title: 'Processing Request',
+                        message: 'Executing main business logic for <span class="highlight">1,247 records</span>'
+                    },
+                    {
+                        type: 'success',
+                        icon: '✓',
+                        title: 'Processing Complete',
+                        message: 'All records processed successfully, generating response'
+                    },
+                    {
+                        type: 'loading',
+                        icon: '⟳',
+                        title: 'Finalizing Results',
+                        message: 'Generating final output and cleaning up resources'
+                    },
+                    {
+                        type: 'success',
+                        icon: '✓',
+                        title: 'Task Completed',
+                        message: 'All operations completed successfully'
+                    },
+                    {
+                        type: 'error',
+                        icon: '✗',
+                        title: 'Connection Failed',
+                        message: 'Unable to connect to external service - <span class="error-text">retrying in 30 seconds</span>'
+                    },
+                    {
+                        type: 'info',
+                        icon: 'ℹ',
+                        title: 'System Idle',
+                        message: 'Waiting for new requests or scheduled tasks'
+                    }
+                ];
+            }
+
+            updateStatus(updateData) {
+                // Remove previous animation class
+                this.iconElement.classList.remove('status-update');
+                this.titleElement.classList.remove('status-update');
+                this.messageElement.classList.remove('status-update');
+                this.timestampElement.classList.remove('status-update');
+
+                // Update content
+                this.iconElement.className = `status-icon ${updateData.type}`;
+                this.iconElement.innerHTML = updateData.icon;
+                this.titleElement.textContent = updateData.title;
+                this.messageElement.innerHTML = updateData.message;
+
+                // Update timestamp
+                const now = new Date();
+                this.timestampElement.textContent = now.toTimeString().split(' ')[0];
+
+                // Add animation class
+                setTimeout(() => {
+                    this.iconElement.classList.add('status-update');
+                    this.titleElement.classList.add('status-update');
+                    this.messageElement.classList.add('status-update');
+                    this.timestampElement.classList.add('status-update');
+                }, 50);
+
+                // Update progress dots
+                this.updateProgressDots();
+            }
+
+            updateProgressDots() {
+                const activeIndex = this.currentStep % this.dots.length;
+                this.dots.forEach((dot, index) => {
+                    if (index === activeIndex) {
+                        dot.classList.add('active');
+                    } else {
+                        dot.classList.remove('active');
+                    }
+                });
+            }
+
+            start() {
+                if (this.isActive) return;
+                this.isActive = true;
+                this.scheduleNextUpdate();
+            }
+
+            scheduleNextUpdate() {
+                if (!this.isActive) return;
+
+                // Update to next status
+                this.updateStatus(this.statusUpdates[this.currentStep]);
+                this.currentStep = (this.currentStep + 1) % this.statusUpdates.length;
+
+                // Schedule next update (2-4 seconds)
+                const delay = Math.random() * 2000 + 2000;
+                this.intervalId = setTimeout(() => {
+                    this.scheduleNextUpdate();
+                }, delay);
+            }
+
+            stop() {
+                this.isActive = false;
+                if (this.intervalId) {
+                    clearTimeout(this.intervalId);
+                    this.intervalId = null;
+                }
+            }
+
+            reset() {
+                this.stop();
+                this.currentStep = 0;
+                this.updateStatus(this.statusUpdates[0]);
+            }
+        }
+
+        // Initialize and start the live status
+        const liveStatus = new LiveStatus();
+
+        // Auto-start after a short delay
+        setTimeout(() => {
+            liveStatus.start();
+        }, 1000);
+
+        // Control functions
+        function startUpdates() {
+            liveStatus.start();
+        }
+
+        function stopUpdates() {
+            liveStatus.stop();
+        }
+
+        function resetStatus() {
+            liveStatus.reset();
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                switch(e.key) {
+                    case 's':
+                        e.preventDefault();
+                        startUpdates();
+                        break;
+                    case 'x':
+                        e.preventDefault();
+                        stopUpdates();
+                        break;
+                    case 'r':
+                        e.preventDefault();
+                        resetStatus();
+                        break;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
